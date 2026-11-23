@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+
+received/
+testfiles/
+captures/
+*.pcap
+*.pcapng
