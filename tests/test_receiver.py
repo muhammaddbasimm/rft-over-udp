@@ -66,5 +66,103 @@ class TestReceiverBasics(ReceiverTestCase):
         self.assertEqual(rx.expected, 0)
 
 
+class TestReceiverReliability(ReceiverTestCase):
+    def feed(self, rx, data, order):
+        parts = chunks(data)
+        acks = []
+        for seq in order:
+            out = rx.on_packet(self.data_pkt(seq, parts[seq], seq == len(parts) - 1))
+            acks.append(out[0].ack)
+        return acks
+
+    def fin(self, rx):
+        out = rx.on_packet(p.Packet(p.FIN, tid=TID))
+        self.assertEqual(out[0].type, p.FIN_ACK)
+        return p.decode_fin_ack_status(out[0].payload)
+
+    def test_duplicate_is_discarded_and_reacked(self):
+        data = os.urandom(3 * 1024)
+        rx = self.make(data)
+        acks = self.feed(rx, data, [0, 0, 1, 1, 2])
+        self.assertEqual(acks, [1, 1, 2, 2, 3])
+        self.assertEqual(rx.duplicates, 2)
+        self.assertEqual(rx.out_of_order, 0)
+        self.assertEqual(self.fin(rx), p.VERIFIED)
+
+    def test_out_of_order_is_discarded_and_last_ack_repeated(self):
+        # Figure 3 in the report: DATA 2 lost, DATA 3 discarded, ACK 2 again.
+        data = os.urandom(4 * 1024)
+        rx = self.make(data)
+        acks = self.feed(rx, data, [0, 1, 3, 2, 3])
+        self.assertEqual(acks, [1, 2, 2, 3, 4])
+        self.assertEqual(rx.out_of_order, 1)
+        self.assertEqual(rx.discarded, 1)
+        self.assertEqual(self.fin(rx), p.VERIFIED)
+
+    def test_go_back_n_resend_after_loss(self):
+        data = os.urandom(10 * 1024 + 7)
+        rx = self.make(data)
+        # 0..3 arrive, 4 lost, 5..7 discarded, timeout resends 4..7, then the rest.
+        self.feed(rx, data, [0, 1, 2, 3, 5, 6, 7, 4, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(rx.out_of_order, 3)
+        self.assertEqual(rx.bytes_written, len(data))
+        self.assertEqual(self.fin(rx), p.VERIFIED)
+        with open(rx.path, "rb") as f:
+            self.assertEqual(f.read(), data)
+
+    def test_fin_with_wrong_hash_reports_integrity_failure(self):
+        data = os.urandom(2000)
+        rx = self.make(data, sha=b"\x00" * 32)
+        self.feed(rx, data, [0, 1])
+        self.assertEqual(self.fin(rx), p.INTEGRITY_FAIL)
+        self.assertEqual(rx.summary()["status"], "integrity_fail")
+
+    def test_fin_before_all_data_is_integrity_failure(self):
+        data = os.urandom(3000)
+        rx = self.make(data)
+        self.feed(rx, data, [0])
+        self.assertEqual(self.fin(rx), p.INTEGRITY_FAIL)
+
+    def test_repeated_fin_gets_same_answer(self):
+        data = os.urandom(1500)
+        rx = self.make(data)
+        self.feed(rx, data, [0, 1])
+        self.assertEqual(self.fin(rx), p.VERIFIED)
+        self.assertTrue(rx.finished)
+        self.assertEqual(self.fin(rx), p.VERIFIED)
+        self.assertEqual(rx.fin_repeats, 1)
+
+    def test_data_after_fin_is_reacked_not_written(self):
+        data = os.urandom(1024)
+        rx = self.make(data)
+        self.feed(rx, data, [0])
+        self.fin(rx)
+        acks = self.feed(rx, data, [0])
+        self.assertEqual(acks, [1])
+        self.assertEqual(rx.bytes_written, 1024)
+
+    def test_repeated_start_resets_nothing(self):
+        data = os.urandom(3 * 1024)
+        rx = self.make(data)
+        rx.on_packet(p.Packet(p.START, tid=TID))
+        self.feed(rx, data, [0, 1])
+        out = rx.on_packet(p.Packet(p.START, tid=TID))
+        self.assertEqual(out[0].type, p.START_ACK)
+        self.assertEqual(rx.expected, 2)
+        self.assertEqual(rx.start_repeats, 1)
+
+    def test_oversized_payload_is_not_written(self):
+        rx = self.make(b"x" * 10)
+        out = rx.on_packet(self.data_pkt(0, b"y" * 20, last=True))
+        self.assertEqual(out[0].ack, 0)
+        self.assertEqual(rx.bytes_written, 0)
+
+    def test_crc_failures_are_counted(self):
+        rx = self.make(b"abc")
+        rx.count_crc_failure()
+        rx.count_crc_failure()
+        self.assertEqual(rx.summary()["crc_failures"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
