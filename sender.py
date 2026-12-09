@@ -127,6 +127,10 @@ class Sender:
         except p.CorruptPacket:
             self.crc_failures += 1
             return None
-        if pkt.type != p.ACK or pkt.tid != self.tid:
+        if pkt.tid != self.tid:
+            return None
+        if pkt.type == p.ERROR:
+            raise TransferAborted("server has no record of this transfer")
+        if pkt.type != p.ACK:
             return None
         return pkt.ack

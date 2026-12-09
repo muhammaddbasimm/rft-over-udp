@@ -172,6 +172,24 @@ class TestSender(unittest.TestCase):
         s.run()
         self.assertEqual(s.base, 1)
 
+    def test_error_from_server_aborts_at_once(self):
+        class Erroring:
+            def sendto(self, raw, addr):
+                pass
+
+            def settimeout(self, t):
+                pass
+
+            def recvfrom(self, n):
+                return p.encode(p.Packet(p.ERROR, tid=TID)), ("127.0.0.1", 9)
+
+        s = Sender(Erroring(), ("127.0.0.1", 9), TID, io.BytesIO(b"x" * 5000), 5000, 4, 0.3)
+        start = time.monotonic()
+        with self.assertRaises(TransferAborted):
+            s.run()
+        self.assertLess(time.monotonic() - start, 0.1)
+        self.assertEqual(s.timeouts, 0)
+
     def test_bad_arguments(self):
         with self.assertRaises(ValueError):
             Sender(None, None, TID, io.BytesIO(b"x"), 1, 0, 0.3)
