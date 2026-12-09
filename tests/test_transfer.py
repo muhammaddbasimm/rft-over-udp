@@ -201,21 +201,31 @@ class TransferTest(unittest.TestCase):
             upload(data, server.addr, p.MODE_STOP_AND_WAIT, 1, 14, rto=0.3)
         self.assertLess(time.monotonic() - t0, 10)
 
-    def test_two_clients_at_once(self):  # C10 at small size; S5 is Day 4
-        server, _ = self.start_server(loss=0.05, seed=9)
-        files = {"a.bin": os.urandom(400 * 1024), "b.bin": os.urandom(300 * 1024)}
+    def test_two_clients_at_once(self):
+        self.check_two_clients(400 * 1024, 300 * 1024, loss=0.05)
+
+    @unittest.skipUnless(LONG, "set RFT_LONG=1 for concurrent 10 MiB uploads")
+    def test_two_10mib_clients_at_once(self):  # C10
+        self.check_two_clients(10 << 20, 10 << 20, loss=0.01)
+
+    def check_two_clients(self, first_size, second_size, loss):
+        server, _ = self.start_server(loss=loss, seed=9)
+        files = {"a.bin": os.urandom(first_size), "b.bin": os.urandom(second_size)}
         results = {}
+        start = threading.Barrier(len(files), timeout=5)
 
         def run(name, tid):
+            start.wait()
             results[name] = upload(files[name], server.addr, p.MODE_GO_BACK_N, 16, tid,
-                                   loss=0.05, seed=tid, name=name)[0]
+                                   loss=loss, seed=tid, name=name)[0]
 
-        threads = [threading.Thread(target=run, args=(n, 500 + i))
+        threads = [threading.Thread(target=run, args=(n, 500 + i), daemon=True)
                    for i, n in enumerate(files)]
         for t in threads:
             t.start()
         for t in threads:
             t.join(60)
+        self.assertFalse(any(t.is_alive() for t in threads), "concurrent uploads timed out")
         self.assertEqual(results, {"a.bin": p.VERIFIED, "b.bin": p.VERIFIED})
         for name, data in files.items():
             self.assertEqual(self.received(name), data)

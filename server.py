@@ -3,7 +3,7 @@
 Transfers are keyed by (client ip, client port, transfer id), so several
 clients can upload at once on the same port.
 
-    python server.py --port 9000 --out received/ [--sim-loss 0.1]
+    python server.py --port 9000 --out received/ [--csv results/server.csv]
 """
 
 import argparse
@@ -12,10 +12,12 @@ import selectors
 import socket
 import struct
 import time
+from datetime import datetime, timezone
 
 import packet as p
 import simnet
 from receiver import Receiver
+from stats import append_csv, goodput_kbps
 
 log = logging.getLogger("server")
 
@@ -193,6 +195,7 @@ def main(argv=None):
                     help="drop this fraction of outgoing packets (testing without netem)")
     ap.add_argument("--sim-corrupt", type=float, default=0.0,
                     help="flip a bit in this fraction of outgoing packets")
+    ap.add_argument("--csv", help="append one CSV row per finished transfer")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
 
@@ -204,6 +207,22 @@ def main(argv=None):
         log.info("%s:%d tid=%d done: %s, %d data pkts, %d dup, %d out-of-order, %d CRC fail",
                  key[0], key[1], key[2], s["status"], s["data_received"],
                  s["duplicates"], s["out_of_order"], s["crc_failures"])
+        if args.csv:
+            elapsed = rx.finished_at - rx.started_at
+            row = {
+                "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "client_ip": key[0],
+                "client_port": key[1],
+                "transfer_id": key[2],
+                **s,
+                "completion_s": round(elapsed, 6),
+                "goodput_kbps": round(goodput_kbps(s["bytes_written"], elapsed), 3)
+                if rx.status == p.VERIFIED else 0.0,
+            }
+            try:
+                append_csv(args.csv, row)
+            except OSError as exc:
+                log.error("could not write transfer statistics to %s: %s", args.csv, exc)
 
     server = Server(args.host, args.port, args.out, args.sim_loss, args.sim_corrupt,
                     on_finished=report)
