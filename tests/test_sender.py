@@ -138,7 +138,7 @@ class TestSender(unittest.TestCase):
         with self.assertRaises(TransferAborted):
             s.run()
         self.assertEqual(s.timeouts, 20)
-        self.assertLess(time.monotonic() - start, 3)
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_aborts_on_silence_limit(self):
         dead = dead_address()

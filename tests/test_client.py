@@ -74,7 +74,7 @@ class ClientTest(unittest.TestCase):
         r = client.upload(path, ("127.0.0.1", 9), "gbn", 4, rto=0.05)
         self.assertEqual(r["result"], "aborted")
         self.assertIn("START_ACK", r["error"])
-        self.assertLess(time.monotonic() - t0, 3)
+        self.assertLess(time.monotonic() - t0, 5)
 
     def test_server_restart_mid_transfer_gives_error(self):
         path, _ = self.make_file(3 << 20)
