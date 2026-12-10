@@ -1,0 +1,75 @@
+2052 RFT frames over 2.21 s
+  ACK       s->c  1024
+  DATA      c->s  1024
+  FIN       c->s  1
+  FIN_ACK   s->c  1
+  START     c->s  1
+  START_ACK s->c  1
+  undecodable (bad CRC) 0
+DATA c->s: 1024 frames, 1024 distinct seq, 0 repeats
+
+START  (72 bytes)
+  offset  0  type    01           = 1
+  offset  1  flags   00           = 0
+  offset  2  tid     4f 28        = 20264
+  offset  4  seq     00 00 00 00  = 0
+  offset  8  ack     00 00 00 00  = 0
+  offset 12  window  00 00        = 0
+  offset 14  length  00 34        = 52
+  offset 16  crc32   c4 af 6b 19  = 3299830553
+
+START_ACK  (20 bytes)
+  offset  0  type    02           = 2
+  offset  1  flags   00           = 0
+  offset  2  tid     4f 28        = 20264
+  offset  4  seq     00 00 00 00  = 0
+  offset  8  ack     00 00 00 00  = 0
+  offset 12  window  00 00        = 0
+  offset 14  length  00 00        = 0
+  offset 16  crc32   41 5a 44 6d  = 1096434797
+
+DATA  (1044 bytes)
+  offset  0  type    03           = 3
+  offset  1  flags   01           = 1
+  offset  2  tid     4f 28        = 20264
+  offset  4  seq     00 00 03 ff  = 1023
+  offset  8  ack     00 00 00 00  = 0
+  offset 12  window  00 00        = 0
+  offset 14  length  04 00        = 1024
+  offset 16  crc32   b8 1c 30 02  = 3088855042
+
+ACK  (20 bytes)
+  offset  0  type    04           = 4
+  offset  1  flags   00           = 0
+  offset  2  tid     4f 28        = 20264
+  offset  4  seq     00 00 00 00  = 0
+  offset  8  ack     00 00 04 00  = 1024
+  offset 12  window  00 10        = 16
+  offset 14  length  00 00        = 0
+  offset 16  crc32   ab 4c e5 0c  = 2873943308
+
+FIN  (20 bytes)
+  offset  0  type    05           = 5
+  offset  1  flags   00           = 0
+  offset  2  tid     4f 28        = 20264
+  offset  4  seq     00 00 00 00  = 0
+  offset  8  ack     00 00 00 00  = 0
+  offset 12  window  00 00        = 0
+  offset 14  length  00 00        = 0
+  offset 16  crc32   a0 1e e2 fe  = 2686378750
+
+FIN_ACK  (21 bytes)
+  offset  0  type    06           = 6
+  offset  1  flags   00           = 0
+  offset  2  tid     4f 28        = 20264
+  offset  4  seq     00 00 00 00  = 0
+  offset  8  ack     00 00 00 00  = 0
+  offset 12  window  00 00        = 0
+  offset 14  length  00 01        = 1
+  offset 16  crc32   38 e5 7f 32  = 954564402
+
+
+last row of results/client.csv: smoke.bin gbn N=16
+  DATA packets sent      CSV    1024   wire    1024   match
+  DATA retransmissions   CSV       0   wire       0   match
+  distinct DATA packets  CSV    1024   wire    1024   match

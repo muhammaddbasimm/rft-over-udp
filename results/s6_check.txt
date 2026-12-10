@@ -1,0 +1,16 @@
+20484 RFT frames over 19.78 s
+  ACK       s->c  10240
+  DATA      c->s  10240
+  FIN       c->s  1
+  FIN_ACK   s->c  1
+  START     c->s  1
+  START_ACK s->c  1
+  undecodable (bad CRC) 0
+DATA c->s: 10240 frames, 10240 distinct seq, 0 repeats
+
+last row of results/client.csv: 10mb.bin gbn N=16
+  DATA packets sent      CSV   10416   wire   10240   DIFFERENT
+  DATA retransmissions   CSV     176   wire       0   DIFFERENT
+  distinct DATA packets  CSV   10240   wire   10240   match
+
+wrote results/s6_seq.csv
