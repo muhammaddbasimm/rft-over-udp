@@ -9,3 +9,4 @@ testfiles/
 captures/
 *.pcap
 *.pcapng
+*.lock

@@ -81,6 +81,9 @@ def _add_columns(path, fields, row):
                 writer.writerows(csv.DictReader(source))
             writer.writerow(row)
             output.close()
+            # NamedTemporaryFile creates the file as 0600. Give the CSV the usual
+            # 0644 so a run under sudo leaves it readable by the normal user.
+            os.chmod(temporary, 0o644)
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
