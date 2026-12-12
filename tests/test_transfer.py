@@ -122,6 +122,15 @@ class TransferTest(unittest.TestCase):
         with open(os.path.join(self.dir, name), "rb") as f:
             return f.read()
 
+    def wait_finished(self, timeout=2.0):
+        # The server sends FIN_ACK before its on_finished callback runs, so
+        # the client can get here first. In the VM it often does.
+        deadline = time.monotonic() + timeout
+        while not self.finished and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(self.finished, "server never reported the transfer finished")
+        return self.finished[0]
+
     def check(self, data, mode, window, loss, tid):
         server, _ = self.start_server(loss=loss, seed=tid)
         t0 = time.monotonic()
@@ -131,7 +140,7 @@ class TransferTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.received()).digest(),
                          hashlib.sha256(data).digest())
         self.assertLessEqual(s.max_in_flight, window)
-        rx = self.finished[0]
+        rx = self.wait_finished()
         print(f"\n  {len(data) // 1024} KiB {'gbn' if mode else 'sw'} N={window} "
               f"loss={loss}: {elapsed:.1f} s, sent {s.packets_sent}, "
               f"retx {s.retransmissions}, timeouts {s.timeouts}, "
@@ -195,7 +204,8 @@ class TransferTest(unittest.TestCase):
     def test_server_killed_mid_transfer_client_aborts(self):  # C5, O5
         server, stop = self.start_server()
         threading.Timer(0.3, stop).start()
-        data = os.urandom(5 << 20)
+        # 50 MB: on Linux 5 MB finishes in about 0.3 s, before the kill lands.
+        data = os.urandom(50 << 20)
         t0 = time.monotonic()
         with self.assertRaises((TransferAborted, SetupFailed)):
             upload(data, server.addr, p.MODE_STOP_AND_WAIT, 1, 14, rto=0.3)
