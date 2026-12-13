@@ -71,7 +71,7 @@ To regenerate the five plots from the committed data, install Matplotlib and wri
 python3 experiments/plot.py --out received/plots-preview
 ```
 
-**S7 timing.** Use the annotated [Table 3](results/graphs/tables.md) for the report. The current plotting script compares the entire transfer time with the 10 s threshold. The objective measures time from server shutdown to client exit. The CSV has no shutdown timestamp. Running the plotter without `--out` overwrites the annotated table.
+**S7 timing.** The 10 s limit in [Table 3](results/graphs/tables.md) runs from server shutdown to client exit. Use `shutdown_to_exit_s` when available. For both [recorded runs](results/s7_client.csv), 20 consecutive timeouts at 0.3 s each give an estimated 6 s. The full transfer time (`completion_s`) includes time before shutdown.
 
 ## Reproduce the Linux experiments
 
