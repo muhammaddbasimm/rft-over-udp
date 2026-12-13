@@ -262,13 +262,26 @@ def table3(results):
              "|---|---|---|---|---|---|---|"]
     s7 = read_csv(results / "s7_client.csv")
     for row in s7:
-        passed = row.get("result") == "aborted" and fnum(row, "completion_s") < 10
-        lines.append(f"| S7 | {row.get('mode')}, server killed | {'yes' if passed else 'no'} "
+        after, how = s7_shutdown_to_exit(row)
+        passed = row.get("result") == "aborted" and after is not None and after < 10
+        lines.append(f"| S7 | {MODE_LABEL.get(row.get('mode'), row.get('mode'))}, server killed "
+                     f"| {'yes' if passed else 'no'} "
                      f"| {fnum(row, 'retransmissions'):.0f} | - | - "
-                     f"| {row.get('result')} after {fnum(row, 'completion_s'):.1f} s: "
-                     f"{row.get('error', '')} |")
+                     f"| {row.get('result')}: {row.get('error', '')}. "
+                     f"Server shutdown to client exit {how}. "
+                     f"Whole run {fnum(row, 'completion_s'):.1f} s, most of it before the kill. |")
     if not s7:
         lines.append("| S7 | (results/s7_client.csv not found) | | | | | |")
+    notes = []
+    if s7:
+        notes += ["", "**S7 timing.** O5 allows 10 s from server shutdown to client exit, "
+                  "not from the start of the upload, so `completion_s` is not the measure. "
+                  "The client CSV has no shutdown timestamp. A `shutdown_to_exit_s` column is "
+                  "used when present. Otherwise the time is derived from the counters: every "
+                  "timeout in these runs came after the kill (ACKs flowed until then), and the "
+                  "sender aborts after 20 consecutive timeouts, so the client exits about "
+                  "timeouts x RTO after the server stops (up to one RTO more, plus timer "
+                  "overshoot). The sender's 9 s no-progress limit caps it in any case."]
     s8 = load(results, "S8")
     for (config,), runs in sorted(group(s8, "config").items()):
         good = ok(runs)
@@ -280,7 +293,28 @@ def table3(results):
             f"| {fmt(*mean_std(fnum(s, 'crc_failures') for s in srv), 1)} | |")
     if not s8:
         lines.append("| S8 | (results/s8_client.csv not found) | | | | | |")
-    return lines + [""]
+    corrupt = [r["_server"] for r in ok(s8) if "corrupt" in r.get("config", "") and r.get("_server")]
+    if corrupt and not any(fnum(srv, "crc_failures") for srv in corrupt):
+        notes += ["", f"**S8 corruption.** All {len(corrupt)} transfers with netem corruption "
+                  "verified, but the receiver counted zero CRC32 failures. netem corrupts the "
+                  "packet after the UDP checksum is computed, so the receiving kernel's UDP "
+                  "checksum most likely drops the datagram before it reaches the application "
+                  "(Linux counts these as UDP InCsumErrors), and the sender recovers it as a loss. Application-level CRC rejection is shown by "
+                  "the damaged-packet test in tests/test_server.py and by `--sim-corrupt`, "
+                  "which flips a bit before the socket computes the UDP checksum."]
+    return lines + notes + [""]
+
+
+def s7_shutdown_to_exit(row):
+    """Seconds from server shutdown to client exit, and how it was obtained."""
+    if row.get("shutdown_to_exit_s"):
+        t = fnum(row, "shutdown_to_exit_s")
+        return t, f"{t:.1f} s (measured)"
+    timeouts, rto = fnum(row, "timeouts"), fnum(row, "rto", 0.3)
+    if row.get("result") != "aborted" or not timeouts:
+        return None, "unknown"
+    low = timeouts * rto
+    return low + rto, f"about {low:.1f} to {low + rto:.1f} s ({timeouts:.0f} timeouts x {rto:g} s RTO)"
 
 
 def objective_checks(results):
@@ -290,7 +324,7 @@ def objective_checks(results):
         rows = load(results, s)
         total += len(rows)
         verified += len(ok(rows))
-    lines.append(f"- O1: {verified} of {total} matrix runs verified "
+    lines.append(f"- O1: {verified} of {total} transfers verified "
                  f"(SHA-256 match reported by the server).")
     log = read_csv(results / "matrix_log.csv")
     if log:
@@ -314,6 +348,16 @@ def objective_checks(results):
                    for runs in group(s5, "run").values())
         lines.append(f"- O3: two concurrent clients verified in every S5 run: "
                      f"{'yes' if both else 'no'}.")
+    s7 = read_csv(results / "s7_client.csv")
+    if s7:
+        parts = []
+        for row in s7:
+            after, how = s7_shutdown_to_exit(row)
+            parts.append(f"{MODE_LABEL.get(row.get('mode'), row.get('mode'))} {how}")
+        met = all(r.get("result") == "aborted" and (s7_shutdown_to_exit(r)[0] or 99) < 10
+                  for r in s7)
+        lines.append(f"- O5: with the server killed the client aborted, server shutdown to "
+                     f"client exit: {'; '.join(parts)}. Limit 10 s: {'met' if met else 'NOT met'}.")
     return lines + [""]
 
 
