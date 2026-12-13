@@ -1,0 +1,3 @@
+time,client_ip,client_port,transfer_id,file,mode,window,file_size,bytes_written,packets_received,data_received,duplicates,out_of_order,crc_failures,acks_sent,status,completion_s,goodput_kbps
+2026-12-13T13:52:35+00:00,127.0.0.1,50654,18615,c7_sw.bin,sw,1,1048576,1048576,1035,1033,9,0,9,1033,verified,1.283525,6535.603
+2026-12-13T13:52:36+00:00,127.0.0.1,63545,22784,c7_gbn.bin,gbn,16,1048576,1048576,1161,1159,0,135,9,1159,verified,0.580618,14447.735

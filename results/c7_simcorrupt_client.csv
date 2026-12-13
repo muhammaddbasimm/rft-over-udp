@@ -1,0 +1,3 @@
+time,file,mode,window,rto,file_size,packets,result,error,completion_s,goodput_kbps,control_retx,packets_sent,retransmissions,timeouts,dup_acks,crc_failures,max_in_flight,overhead,scenario,host,sim_corrupt
+2026-12-13T18:52:34,c7_sw.bin,sw,1,0.05,1048576,1024,verified,,1.286,6525.5,0,1042,18,18,0,9,1,1.018,C7-sim,windows-localhost,0.01
+2026-12-13T18:52:36,c7_gbn.bin,gbn,16,0.05,1048576,1024,verified,,0.583,14400.9,0,1168,144,9,134,10,16,1.141,C7-sim,windows-localhost,0.01
