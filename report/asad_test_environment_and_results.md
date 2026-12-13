@@ -17,10 +17,12 @@ The full matrix took 167.9 minutes in that VM.
 
 | Item | Value |
 |---|---|
-| Virtual machine | **[VirtualBox version, Linux Mint version, vCPUs, RAM: from Basim's VM]** |
-| Kernel | **[uname -r]** |
-| Python | **[python3 --version in the VM]**; 3.14 on Windows |
-| Tools | iproute2 (`ip`, `tc` with netem), TShark, Matplotlib |
+| Host | Laptop with an Intel Core i5-13420H (13th Gen) |
+| Hypervisor | VirtualBox 7.2.18 r175117 |
+| Guest OS | Linux Mint 22.3 (Zena), 4 virtual CPUs, 5.6 GiB usable RAM |
+| Kernel | 7.0.0-34-generic |
+| Python | 3.12.3 in the VM; 3.14 on Windows |
+| Tools | iproute2 6.1.0 (`ip`, `tc` with netem, libbpf 1.3.0), TShark 4.2.2, Matplotlib 3.6.3 |
 
 ### 6.2 Topology
 
