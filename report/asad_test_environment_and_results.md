@@ -45,8 +45,8 @@ results:
 - A loss of *p* applies to each direction separately. A stop-and-wait round
   fails if either the DATA packet or its ACK is lost, with probability
   q = 1 − (1 − *p*)².
-- netem reordering needs a delay to reorder against, so every S8 case also has
-  10 ms of delay.
+- netem needs a delay to reorder against [7], so every S8 case also has 10 ms
+  of delay.
 
 ### 6.3 Settings used in every run
 
@@ -114,7 +114,7 @@ need an action in the middle of a transfer, so we ran them by hand.
 
 ### 6.7 Limits of the setup
 
-- Python timers and netem delays overshoot inside the VM. The feasibility check
+- Python timers and netem delays overshoot inside the VM. An early timer check
   measured about 110 ms for a 50 ms timeout, and Section 7.3 shows round trips
   about 20 to 30% longer than the configured delay. We therefore test delays of
   10 ms and above, repeat every configuration five times and keep the RTO above
@@ -183,14 +183,14 @@ about 16 times faster, which is the window size. The measured times are 19 to
 31% above the prediction. Dividing stop-and-wait's time by 1,024 gives the real
 round trip per packet: 25 ms, 131 ms and 239 ms against configured values of 20,
 100 and 200 ms. The extra time comes from timer and netem overshoot in the VM,
-which the feasibility check also found. Go-Back-N is inflated by the same factor,
+which an early timer check also found. Go-Back-N is inflated by the same factor,
 so the ratio is unaffected.
 
 At 100 ms the measured round trip of about 239 ms comes close to the 300 ms RTO.
 Stop-and-wait had 35.8 ± 9.6 timeouts per run there, against 0.2 at 50 ms. These
-are spurious: the ACK was late, not lost. This is the risk Section 6.2 of the
-scope report anticipated. It argues for the adaptive RTO (E2), which we did not
-implement.
+are spurious: the ACK was late, not lost. A fixed RTO cannot adapt when the
+round trip grows, which argues for an adaptive RTO. We leave that as future
+work (Section 8).
 
 **O2.** At 50 ms delay and 0% loss, Go-Back-N with N = 16 reached 1,023 kbps
 against 62 kbps for stop-and-wait, 16.4 times higher. The target was at least
@@ -264,8 +264,8 @@ standard deviation. Every N from 2 upwards had a similar number of timeouts
 per run (50 to 56), set by the number of loss events. But the data resent after
 each timeout grows with N, from 113 retransmissions at N = 1 to 3,479 at
 N = 64, more than three times the file. Beyond N = 32 the extra parallelism
-is used up resending data that had already arrived. This matches the
-prediction in the scope report.
+is used up resending data that had already arrived. This is the
+trade-off described in Section 2.2.
 
 Separate runs of the same Go-Back-N configuration (N = 16, 50 ms, 0% loss)
 gave 1,023 kbps in S2, 982 kbps in S3 and 1,169 kbps in S4. Within one
@@ -350,7 +350,7 @@ whole window, in which a quarter of the packets are reordered again. There
 were 236.4 timeouts per run × 16 packets ≈ 3,782, which matches the 3,762
 retransmissions measured. Every one of those packets had been discarded by the
 receiver. This is the clearest cost of Go-Back-N's design without a receive
-buffer. Selective Repeat (E1) would keep the early packets and resend only the
+buffer. Selective Repeat would keep the early packets and resend only the
 missing one.
 
 **Corruption** was recovered in all runs, but the receiver counted zero CRC32
